@@ -8,8 +8,8 @@
 #include <QMessageBox>
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
-    QCoreApplication::setApplicationName("DreamReflexLighter");
-    QCoreApplication::setOrganizationName("DreamReflex");
+    QCoreApplication::setApplicationName("ProjectLauncher");
+    QCoreApplication::setOrganizationName("ProjectLauncher");
     QCoreApplication::setApplicationVersion("2.0.1");
     app.setWindowIcon(QIcon(":/icon.png"));
     QCommandLineParser parser;

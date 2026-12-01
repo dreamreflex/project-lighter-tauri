@@ -1,88 +1,106 @@
-# Lighter · 项目启动器
+# ProjectLauncher · 项目启动器
 
-C++17 + **Qt 6 Widgets** 原生多项目启动器。界面、配置和进程管理均由 Qt/C++ 实现，运行时不依赖 Node.js、Rust 或 WebView。
+使用 **Rust + [CPUI](https://github.com/DEEIX-AI/cpui)** 的原生多项目启动器。界面由 CPU 渲染；配置、进程管理、端口查询及日志解析全部由 Rust 实现。当前构建不依赖 Qt、Node.js 或 WebView。
+
+[浅色界面](docs/screenshots/projects.png) · [深色界面](docs/screenshots/projects-dark.png)
 
 ## 功能
 
-- 项目新建、编辑、删除；原生工作目录选择器。
-- 一键启动 / 一键关闭全部项目；可配置启动前检查并释放的 TCP 端口列表。
-- 命令、脚本两种项目类型；多行脚本每轮执行一次，支持单独执行或一键启动。
-- 多步骤命令顺序执行，共享 Shell 环境；步骤失败即停止后续步骤。
-- 多项目并行启动、停止、退出码反馈；关闭窗口前确认并清理子进程。
-- 实时 stdout / stderr 日志、ANSI 颜色（含 256 色和 RGB）、中文 UTF-8 输出。
-- 兼容旧版 JSON 配置；导入、导出、JSON 编辑、刷新及首次写入自动备份。
-- TCP 端口查询（IPv4 / IPv6）、进程信息、确认后结束占用进程。
-- 现代侧栏、状态概览、项目搜索与筛选、明暗主题、键盘快捷键。
-- 日志独立保留，支持复制、保存、清空和关闭自动滚动；每项目最多约 10,000 行 / 100 万字符，避免长期运行时无限增长。
+- 项目新增、编辑、删除；原生目录选择；命令步骤添加、删除和排序。
+- 命令项目与多行脚本项目；步骤共享同一个 Shell 环境，失败时中止后续步骤。
+- 多项目并行运行、单独启停、一键启停；一键启动前检查指定 TCP 端口，经应用内确认后释放。
+- 退出前确认，停止项目时清理所属进程树；脚本每轮执行一次，不自动重启。
+- 实时中文 UTF-8 日志、ANSI 标准/高亮/256/RGB 前景与背景色、粗体、斜体、下划线。
+- 日志复制、保存、清空、自动跟随；关闭跟随后使用虚拟列表查看历史。每项目最多 10,000 行 / 1 MB 文本。
+- TCP LISTEN 端口查询（IPv4 / IPv6）、进程名称与 PID、结束前重新核对占用信息；无需 `lsof` / `ss`。
+- 兼容 Qt / Tauri JSON 配置；导入、导出、编辑 JSON、刷新、自动备份、原子保存和实例锁。
+- 项目搜索、运行状态筛选、明暗主题；快捷键 `Ctrl+N` 新建、`Ctrl+F` 搜索、`F5` 刷新（macOS 使用 Command）。
 
 ## 构建与启动
 
-要求：CMake 3.21+、C++17 编译器、Qt 6.4+（Core / Gui / Widgets / Concurrent / Network / Test）。
+使用 Rust 1.94.0，版本由 `rust-toolchain.toml` 固定。CPUI 固定为 `0.1.2`；提交的 `Cargo.lock` 锁定完整依赖。
 
-### Linux（Ubuntu 24.04 / Debian 12 或更新版本）
+### Linux
+
+以 Ubuntu 24.04 为例：
 
 ```bash
-sudo apt-get install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools lsof iproute2
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-./build/lighter
+sudo apt-get install build-essential pkg-config libfontconfig1-dev libxkbcommon-dev \
+  libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev libclang-dev \
+  fonts-noto-cjk zenity
+cargo build --release --locked
+./target/release/project-launcher
 ```
+
+CPUI 的 Linux 文件对话框调用 `zenity` 或 `kdialog`，请至少安装一个。目录也可以直接输入；JSON 配置可在应用中编辑。Linux 运行时仍使用系统的字体、Fontconfig、X11/Wayland 和 xkbcommon 库；发布包不是静态链接的独立 AppImage。
 
 ### Windows
 
-安装 Visual Studio 2022 C++ 工具、CMake 和 Qt 6 的 MSVC 64 位版本。在开发者命令提示符中：
+安装 Rust MSVC 工具链及 Visual Studio 2022 的 C++ 构建工具，然后执行：
 
 ```powershell
-cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="C:/Qt/6.8.3/msvc2022_64"
-cmake --build build --config Release --parallel
-# 使用 Qt 开发环境启动，或先部署运行库
-C:/Qt/6.8.3/msvc2022_64/bin/windeployqt.exe build/Release/lighter.exe
-./build/Release/lighter.exe
+cargo build --release --locked
+.\target\release\project-launcher.exe
 ```
 
-Windows 使用系统 Windows PowerShell；Linux 使用 `/bin/sh`。配置文件格式跨平台兼容，命令语法及路径需要符合目标平台。命令是非交互执行，不提供交互式终端输入。对于持续运行的服务，后续步骤会在该服务退出后才执行；需要并发的服务应配置为不同项目。
+无需 Qt SDK、`windeployqt` 或 WebView2。Windows 命令使用系统 Windows PowerShell；Unix 使用 `/bin/sh`。命令是非交互执行，不提供 stdin 或 PTY。持续运行的服务不会自动进入下一步骤，需要并行的服务应配置为不同项目。
 
-## 旧数据迁移
+### macOS
 
-默认直接读取 Tauri 版本使用的 `config.json`，无需手动搬迁：
+安装 Xcode Command Line Tools 和 Rust 后运行相同 Cargo 命令；最低系统版本按 CPUI 的要求为 macOS 13。macOS 构建已加入 CI，但本次本地环境尚未进行 macOS 桌面实机验收。
 
-| 平台 | 路径 |
+## 配置迁移
+
+默认使用统一的 `ProjectLauncher` 配置目录：
+
+| 平台 | 配置路径 |
 | --- | --- |
-| Windows | `%APPDATA%/com.dreamreflex.lighter/config.json` |
-| Linux | `${XDG_CONFIG_HOME:-~/.config}/com.dreamreflex.lighter/config.json` |
-| macOS（未验证） | `~/Library/Application Support/com.dreamreflex.lighter/config.json` |
+| Windows | `%APPDATA%/ProjectLauncher/config.json` |
+| Linux | `${XDG_CONFIG_HOME:-~/.config}/ProjectLauncher/config.json` |
+| macOS | `~/Library/Application Support/ProjectLauncher/config.json` |
 
-首次保存时备份原文件至 `config.json.pre-qt.bak`，之后使用原子替换。解析失败不会覆盖原数据，可从「配置管理 → 编辑 JSON」修复。单个 `command` 与 `commands` 数组均可读取，保存时统一写入 `commands`。
-
-可隔离测试或使用其他配置文件：
+也可指定隔离配置：
 
 ```bash
-./build/lighter --config /path/to/config.json
+./target/release/project-launcher --config /path/to/config.json
 ```
 
-同一个配置文件只允许一个 Qt 实例打开。迁移时请先关闭旧版启动器；旧版不参与 Qt 的文件锁。
+首次启动时，若新目录还没有配置，会在锁定旧配置后复制到新目录，保留旧文件原样；新配置存在时优先使用新配置。通过 `--config` 指定路径时不会自动迁移。损坏的旧 JSON 也会原样迁移，供编辑器修复。旧版主题偏好需要重新选择。
+
+首次写入前，将原文件备份为 `config.json.pre-cpui.bak`；已有 `.pre-qt.bak` 保留。旧的单个 `command` 自动迁移为 `commands` 数组，项目和顶层扩展字段保留。配置解析失败时进入配置管理页，可修复原始 JSON 或导入备份；不会自动写入空配置。
+
+主题和日志跟随设置存入 `.ui.json`。Qt 的 `.ui.ini` 不迁移。CPUI 实例使用 `.cpui.lock` 的操作系统文件锁；文件保留在磁盘是正常现象，进程退出后锁自动释放。升级前关闭旧版本；发现 Qt 的 `.lock` 文件时拒绝打开，确认旧版已退出后再清理其失效锁。旧 Qt / Tauri 不参与新的实例锁，请勿同时修改同一配置。
+
+示例配置见 [examples/config.json](examples/config.json)。
 
 ## 测试与打包
 
 ```bash
-ctest --test-dir build -C Release --output-on-failure
-cd build
-cpack -C Release
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --release --locked
+python3 scripts/package.py
 ```
 
-- Linux：生成 `.deb` 和 `.tar.gz`。DEB 自动声明 Qt 运行库依赖；tar 包需要目标机器预装对应 Qt 6 运行库，不是独立 AppImage。
-- Windows：生成 ZIP 和 NSIS 安装包，自动部署 Qt DLL 和平台插件。制作 NSIS 包需要安装 NSIS。
-- GitHub Actions：Linux / Windows 构建和测试；分支、PR、手动触发上传产物，`v*` 标签发布 Release 并生成来源证明。
-- Qt 版本的发布格式为上述格式，不再生成旧版 MSI / AppImage。
+打包脚本需要 Python 3.11+（Windows 可使用 `python` 代替 `python3`）。`--installer` 在 Linux 额外生成 DEB（需要 `dpkg-dev`），在 Windows 额外生成 NSIS 安装包（需要 NSIS）。产物默认位于 `packages/`：Linux tar.gz / DEB、Windows ZIP / NSIS、macOS 包含 `.app` 的 tar.gz。安装包不包含用户配置，卸载保留用户数据。macOS 包尚未签名或公证。
 
-测试覆盖配置兼容和校验、备份、ANSI 分块解析、实际进程执行、失败中止、子进程停止、端口查询及原生界面基本交互。Linux 已在本地验证；Windows 构建、测试和打包也通过 GitHub Actions 验证；尚未进行 Windows 桌面实机验收。
+CI 在 Linux、Windows 和 macOS 上执行格式检查、Clippy、测试、构建及打包。标签 `v*` 必须与 `Cargo.toml` 版本一致；发布流程生成构建证明和 SHA-256 清单，先上传并核对 draft 的全部附件，再发布。手动从分支运行 Release 不会发布。已有 draft 需要人工检查后恢复，流程不会覆盖已存在的 Release。正式版本由版本标签触发发布，构建结果与附件以 GitHub Actions 和 Release 页面为准。
 
-## 目录
+可导出离屏界面截图：
 
-- `native/`：Qt/C++ 应用源码。
-- `tests/`：Qt Test 回归测试。
-- `packaging/`：桌面入口。
-- `docs/migration.md`：功能对照与实现说明。
-- `legacy/tauri/`：迁移前的完整 Tauri 源码，保留作回溯参考；不参与 Qt 构建。
+```bash
+PROJECT_LAUNCHER_SCREENSHOT_DIR=/tmp/project-launcher-ui cargo test --locked --bin project-launcher
+```
 
-快捷键：`Ctrl+N` 新建项目、`Ctrl+F` 搜索、`F5` 刷新配置。
+## 目录与架构
+
+- `src/app.rs`：CPUI 界面、应用状态和交互确认。
+- `src/config.rs`：配置兼容、校验、备份、原子持久化和实例锁。
+- `src/runner.rs`：Shell、后台输出、退出码和跨平台进程树生命周期。
+- `src/ports.rs` / `src/batch.rs`：系统 TCP 表、占用核验、可取消的一键启动状态机。
+- `src/logs.rs`：分块 UTF-8 / ANSI 解码、样式和日志容量限制。
+- `tests/core.rs`：实际进程、端口、配置和日志回归测试；界面测试位于 `src/app.rs`。
+- `scripts/` / `packaging/`：Rust 应用打包脚本与桌面入口。
+- `legacy/qt/`、`legacy/tauri/`：历史实现，均不参与当前 Cargo 构建。
+- [docs/migration.md](docs/migration.md)：迁移设计、行为边界与验证情况。

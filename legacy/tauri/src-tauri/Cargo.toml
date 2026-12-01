@@ -1,10 +1,10 @@
 [package]
-name = "dream-reflex-lighter"
+name = "project-launcher"
 version = "1.0.3"
 edition = "2021"
 
 [lib]
-name = "dream_reflex_lighter_lib"
+name = "project_launcher_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

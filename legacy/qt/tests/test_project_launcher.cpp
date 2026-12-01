@@ -23,7 +23,7 @@
 #ifndef Q_OS_WIN
 #include <signal.h>
 #endif
-class LighterTest : public QObject {
+class ProjectLauncherTest : public QObject {
     Q_OBJECT
 private slots:
     void legacyAndRoundtrip();
@@ -46,17 +46,17 @@ private slots:
     void windowBatchControls();
 };
 static Project project(QString command, QString cwd = {}) { return {"test", QStringLiteral("测试项目"), cwd, {{"step", command}}, {}, "command", {}}; }
-void LighterTest::legacyAndRoundtrip() {
+void ProjectLauncherTest::legacyAndRoundtrip() {
     const auto config = Config::parse(R"({"custom":42,"projects":[{"id":"a","name":"旧项目","command":"echo hello","workingDir":"","custom":true},{"id":"b","name":"新项目","commands":[{"name":"准备","command":"echo ready"},{"command":"echo done"}]}]})");
     QCOMPARE(config.projects.size(), 2); QCOMPARE(config.projects[0].commands[0].command, "echo hello");
     const auto loaded = Config::parse(config.json()); QCOMPARE(loaded.projects[1].commands.size(), 2); QCOMPARE(loaded.extra["custom"].toInt(), 42); QVERIFY(loaded.projects[0].extra["custom"].toBool());
 }
-void LighterTest::invalidConfig() {
+void ProjectLauncherTest::invalidConfig() {
     for (const auto &text : {"{", "[]", "{}", R"({"projects":[{"id":"a","name":"x","commands":[]}]})", R"({"projects":[{"id":"a","name":"x","command":"ok"},{"id":"a","name":"y","command":"ok"}]})", R"({"projects":[{"id":"a","name":"x","commands":"oops","command":"ok"}]})", R"({"projects":[{"id":"a","name":"x","workingDir":2,"command":"ok"}]})"}) {
         QVERIFY_EXCEPTION_THROWN(Config::parse(text), std::runtime_error);
     }
 }
-void LighterTest::atomicSaveAndBackup() {
+void ProjectLauncherTest::atomicSaveAndBackup() {
     QTemporaryDir directory; ConfigStore store(directory.filePath("nested/config.json"));
     QCOMPARE(store.load().projects.size(), 0);
     const QByteArray legacy = R"({"projects":[{"id":"a","name":"legacy","command":"echo old"}]})";
@@ -67,7 +67,7 @@ void LighterTest::atomicSaveAndBackup() {
     auto bad = config; bad.projects[0].commands.clear(); QVERIFY_EXCEPTION_THROWN(store.save(bad), std::runtime_error);
     QCOMPARE(store.load().projects[0].commands[0].command, "echo new");
 }
-void LighterTest::ansiChunks() {
+void ProjectLauncherTest::ansiChunks() {
     QTextDocument doc; AnsiRenderer ansi;
     ansi.append(&doc, "<tag>\x1b["); ansi.append(&doc, "31m红色\x1b[0m\n");
     QCOMPARE(doc.toPlainText(), QStringLiteral("<tag>红色\n"));
@@ -76,15 +76,15 @@ void LighterTest::ansiChunks() {
     ansi.append(&doc, "\rreplace\n"); QVERIFY(doc.toPlainText().endsWith("replace\n"));
     ansi.append(&doc, QString(1100000, 'x')); QVERIFY(doc.characterCount() <= 1000000);
 }
-void LighterTest::commandSequence() {
+void ProjectLauncherTest::commandSequence() {
     QTemporaryDir dir; Runner runner; QSignalSpy done(&runner, &Runner::finished); QString output;
     connect(&runner, &Runner::output, this, [&](const QString &, const QString &text) { output += text; });
 #ifdef Q_OS_WIN
-    auto p = project("$env:LIGHTER_TEST = '共享'; Write-Output '中文'", dir.path());
-    p.commands.append(Command{"second", "Write-Output $env:LIGHTER_TEST; [Console]::Error.WriteLine('stderr'); Set-Content -Path result.txt -Value done"});
+    auto p = project("$env:PROJECT_LAUNCHER_TEST = '共享'; Write-Output '中文'", dir.path());
+    p.commands.append(Command{"second", "Write-Output $env:PROJECT_LAUNCHER_TEST; [Console]::Error.WriteLine('stderr'); Set-Content -Path result.txt -Value done"});
 #else
-    auto p = project("export LIGHTER_TEST='共享'; printf '中文\\n'", dir.path());
-    p.commands.append(Command{"second", "printf '%s\\n' \"$LIGHTER_TEST\"; printf 'stderr\\n' >&2; printf done > result.txt"});
+    auto p = project("export PROJECT_LAUNCHER_TEST='共享'; printf '中文\\n'", dir.path());
+    p.commands.append(Command{"second", "printf '%s\\n' \"$PROJECT_LAUNCHER_TEST\"; printf 'stderr\\n' >&2; printf done > result.txt"});
 #endif
     runner.start(p); runner.start(p); QCOMPARE(runner.count(), 1);
     QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 15000); QCOMPARE(done[0][1].toInt(), 0); QCOMPARE(runner.count(), 0);
@@ -92,7 +92,7 @@ void LighterTest::commandSequence() {
     QVERIFY(QFile::exists(dir.filePath("result.txt"))); QVERIFY(output.contains(QStringLiteral("\n中文\n"))); QVERIFY(output.contains(QStringLiteral("\n共享\n"))); QVERIFY(output.contains("\nstderr\n"));
     runner.start(p); QTRY_COMPARE_WITH_TIMEOUT(done.count(), 2, 15000);
 }
-void LighterTest::failureStopsSequence() {
+void ProjectLauncherTest::failureStopsSequence() {
     QTemporaryDir dir; Runner runner; QSignalSpy done(&runner, &Runner::finished);
 #ifdef Q_OS_WIN
     auto p = project("cmd /c exit 7", dir.path()); p.commands.append(Command{"skip", "Set-Content skipped.txt bad"});
@@ -101,11 +101,11 @@ void LighterTest::failureStopsSequence() {
 #endif
     runner.start(p); QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 15000); QVERIFY(done[0][1].toInt() != 0); QVERIFY(!QFile::exists(dir.filePath("skipped.txt")));
 }
-void LighterTest::invalidDirectory() {
+void ProjectLauncherTest::invalidDirectory() {
     QTemporaryDir dir; Runner runner; QSignalSpy errors(&runner, &Runner::error);
     runner.start(project("echo test", dir.filePath("absent"))); QCOMPARE(errors.count(), 1); QCOMPARE(runner.count(), 0);
 }
-void LighterTest::stopTree() {
+void ProjectLauncherTest::stopTree() {
     QTemporaryDir dir; Runner runner; QSignalSpy done(&runner, &Runner::finished);
 #ifdef Q_OS_WIN
     auto p = project("$p = Start-Process powershell.exe -ArgumentList '-NoProfile', '-Command', 'Start-Sleep 2; Set-Content escaped.txt bad' -WorkingDirectory (Get-Location).Path -PassThru; Set-Content child.pid $p.Id; Start-Sleep 30", dir.path());
@@ -116,7 +116,7 @@ void LighterTest::stopTree() {
     QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(dir.filePath("child.pid")), 10000);
     runner.stop(p.id); QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 5000); QTest::qWait(2200); QVERIFY(!QFile::exists(dir.filePath("escaped.txt"))); QCOMPARE(runner.count(), 0);
 }
-void LighterTest::startingCancellation() {
+void ProjectLauncherTest::startingCancellation() {
     Runner runner; QSignalSpy done(&runner, &Runner::finished);
 #ifdef Q_OS_WIN
     runner.start(project("Start-Sleep 30"));
@@ -125,7 +125,7 @@ void LighterTest::startingCancellation() {
 #endif
     runner.stopAll(); QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 10000); QCOMPARE(runner.count(), 0);
 }
-void LighterTest::queryPort() {
+void ProjectLauncherTest::queryPort() {
     QTcpServer server; QVERIFY(server.listen(QHostAddress::LocalHost, 0)); const auto port = server.serverPort();
     const auto result = Ports::query(port); QVERIFY2(result.error.isEmpty(), qPrintable(result.error)); QVERIFY(result.occupied);
     bool found = false; for (const auto &owner : result.owners) if (owner.pid == QCoreApplication::applicationPid()) found = true; QVERIFY(found);
@@ -133,7 +133,7 @@ void LighterTest::queryPort() {
     QVERIFY(!Ports::terminate(port, result.owners).isEmpty()); // never kill this test runner
     server.close(); const auto empty = Ports::query(port); QVERIFY(empty.error.isEmpty()); QVERIFY(!empty.occupied);
 }
-void LighterTest::editorAndWindow() {
+void ProjectLauncherTest::editorAndWindow() {
     ProjectEditor editor(project("echo test")); editor.show();
     auto *name = editor.findChild<QLineEdit *>("projectNameInput"); QVERIFY(name); name->setText(QStringLiteral("更新项目"));
     QCOMPARE(editor.project().name, QStringLiteral("更新项目"));
@@ -146,13 +146,13 @@ void LighterTest::editorAndWindow() {
     QTRY_COMPARE(list->count(), 3); auto *search = window.findChild<QLineEdit *>("projectSearch"); search->setText("API"); QCOMPARE(list->count(), 1); search->clear(); QCOMPARE(list->count(), 3);
     QPushButton *start = nullptr; for (auto *b : window.findChildren<QPushButton *>()) if (b->text().contains(QStringLiteral("▶ 启动"))) start = b; QVERIFY(start);
     start->click(); auto *terminal = window.findChild<QTextEdit *>("terminal"); QTRY_VERIFY_WITH_TIMEOUT(terminal->toPlainText().contains(QStringLiteral("进程已退出")), 15000);
-    if (qEnvironmentVariableIsSet("LIGHTER_SCREENSHOT")) { window.resize(1240, 820); QTest::qWait(200); QVERIFY(window.grab().save(qEnvironmentVariable("LIGHTER_SCREENSHOT")));
+    if (qEnvironmentVariableIsSet("PROJECT_LAUNCHER_SCREENSHOT")) { window.resize(1240, 820); QTest::qWait(200); QVERIFY(window.grab().save(qEnvironmentVariable("PROJECT_LAUNCHER_SCREENSHOT")));
         for (auto *b : window.findChildren<QPushButton *>()) if (b->text().contains(QStringLiteral("切换明暗主题"))) b->click();
-        QVERIFY(window.grab().save(qEnvironmentVariable("LIGHTER_SCREENSHOT") + ".dark.png"));
-        window.resize(920, 660); QTest::qWait(100); QVERIFY(terminal->height() >= 120); QVERIFY(window.grab().save(qEnvironmentVariable("LIGHTER_SCREENSHOT") + ".compact.png")); }
+        QVERIFY(window.grab().save(qEnvironmentVariable("PROJECT_LAUNCHER_SCREENSHOT") + ".dark.png"));
+        window.resize(920, 660); QTest::qWait(100); QVERIFY(terminal->height() >= 120); QVERIFY(window.grab().save(qEnvironmentVariable("PROJECT_LAUNCHER_SCREENSHOT") + ".compact.png")); }
     window.close();
 }
-void LighterTest::terminatePortOwner() {
+void ProjectLauncherTest::terminatePortOwner() {
     QTemporaryDir dir; const auto portFile = dir.filePath("port.txt");
     QProcess child; child.start(QCoreApplication::applicationFilePath(), {"--listen", portFile});
     QVERIFY(child.waitForStarted(5000)); QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(portFile), 10000);
@@ -162,7 +162,7 @@ void LighterTest::terminatePortOwner() {
     const auto error = Ports::terminate(port, owners.owners); QVERIFY2(error.isEmpty(), qPrintable(error));
     QVERIFY(child.waitForFinished(5000)); QVERIFY(!Ports::query(port).occupied);
 }
-void LighterTest::windowCloseStopsProjects() {
+void ProjectLauncherTest::windowCloseStopsProjects() {
     QTemporaryDir dir; ConfigStore store(dir.filePath("config.json")); Config config;
 #ifdef Q_OS_WIN
     config.projects.append(project("Start-Sleep 30", dir.path()));
@@ -178,7 +178,7 @@ void LighterTest::windowCloseStopsProjects() {
     answer(QMessageBox::No); window.close(); QVERIFY(window.isVisible());
     answer(QMessageBox::Yes); window.close(); QTRY_VERIFY_WITH_TIMEOUT(!window.isVisible(), 10000);
 }
-void LighterTest::scriptConfigAndEditor() {
+void ProjectLauncherTest::scriptConfigAndEditor() {
     const auto config = Config::parse(R"({"startupPorts":[3000,8080,3000],"projects":[{"id":"s","name":"脚本","type":"script","script":"echo first\necho second"}]})");
     QCOMPARE(config.startupPorts, QList<quint16>({3000, 8080}));
     QCOMPARE(config.projects[0].executionCommands().size(), 1);
@@ -191,7 +191,7 @@ void LighterTest::scriptConfigAndEditor() {
     script->setPlainText("echo new\necho multiline"); QCOMPARE(editor.project().script, script->toPlainText());
     type->setCurrentIndex(0); QVERIFY(script->isHidden()); type->setCurrentIndex(1); QCOMPARE(editor.project().script, "echo new\necho multiline");
 }
-void LighterTest::batchRunsEveryProjectOnce() {
+void ProjectLauncherTest::batchRunsEveryProjectOnce() {
     QTemporaryDir dir; Runner runner; BatchLauncher batch(runner); QSignalSpy done(&runner, &Runner::finished); QSignalSpy errors(&batch, &BatchLauncher::error);
     Config config; auto command = project("echo command", dir.path()); config.projects.append(command);
     auto script = project({}, dir.path()); script.id = "script"; script.type = "script"; script.commands.clear();
@@ -208,7 +208,7 @@ void LighterTest::batchRunsEveryProjectOnce() {
     batch.start(config); QTRY_COMPARE_WITH_TIMEOUT(done.count(), 4, 15000);
     QVERIFY(file.open(QIODevice::ReadOnly)); QCOMPARE(file.readAll().count('\n'), 2);
 }
-void LighterTest::batchPortPreflight() {
+void ProjectLauncherTest::batchPortPreflight() {
     QTemporaryDir dir; const auto portFile = dir.filePath("port.txt");
     QProcess child; child.start(QCoreApplication::applicationFilePath(), {"--listen", portFile});
     QVERIFY(child.waitForStarted(5000)); QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(portFile), 10000);
@@ -225,7 +225,7 @@ void LighterTest::batchPortPreflight() {
     batch.start(config); QTRY_COMPARE_WITH_TIMEOUT(confirm.count(), 3, 15000); batch.confirmPorts(true);
     QTRY_COMPARE_WITH_TIMEOUT(errors.count(), 1, 15000); QCOMPARE(started.count(), 1); QCOMPARE(runner.count(), 0); QVERIFY(!batch.busy());
 }
-void LighterTest::batchStopsAll() {
+void ProjectLauncherTest::batchStopsAll() {
     Runner runner; BatchLauncher batch(runner); QSignalSpy done(&runner, &Runner::finished); Config config;
 #ifdef Q_OS_WIN
     auto first = project("Start-Sleep 30");
@@ -236,7 +236,7 @@ void LighterTest::batchStopsAll() {
     batch.start(config); QTRY_COMPARE_WITH_TIMEOUT(runner.count(), 2, 10000); batch.stop();
     QTRY_COMPARE_WITH_TIMEOUT(done.count(), 2, 10000); QCOMPARE(runner.count(), 0); QVERIFY(!batch.busy());
 }
-void LighterTest::windowBatchControls() {
+void ProjectLauncherTest::windowBatchControls() {
     QTemporaryDir dir; ConfigStore store(dir.filePath("config.json")); Config config;
 #ifdef Q_OS_WIN
     config.projects.append(project("Write-Output ready; Start-Sleep 30", dir.path()));
@@ -267,7 +267,7 @@ int main(int argc, char **argv) {
         ConfigStore::write(app.arguments()[2], QByteArray::number(server.serverPort()));
         return app.exec();
     }
-    LighterTest test;
+    ProjectLauncherTest test;
     return QTest::qExec(&test, argc, argv);
 }
-#include "test_lighter.moc"
+#include "test_project_launcher.moc"

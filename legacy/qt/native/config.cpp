@@ -101,7 +101,7 @@ QString ConfigStore::defaultPath() {
     QString base = qEnvironmentVariable("XDG_CONFIG_HOME");
     if (!QDir::isAbsolutePath(base)) base = QDir::homePath() + "/.config";
 #endif
-    return base + "/com.dreamreflex.lighter/config.json";
+    return base + "/ProjectLauncher/config.json";
 }
 ConfigStore::ConfigStore(QString path) : path_(std::move(path)) {}
 Config ConfigStore::load() const {

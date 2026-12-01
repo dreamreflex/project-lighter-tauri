@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ProjectLauncher
+Name[zh_CN]=项目启动器
+Comment=ProjectLauncher lightweight project launcher
+Comment[zh_CN]=轻量项目启动器
+Exec=project-launcher
+Icon=com.projectlauncher.app
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=project-launcher

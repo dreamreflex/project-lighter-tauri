@@ -3,7 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { save, open as openDialog, confirm } from "@tauri-apps/plugin-dialog";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Config, Project, OutputEvent, ExitEvent, CommandItem } from "./types";
 import { ansiToHtml, resetAnsiState } from "./utils/ansi";
 import ProjectCard from "./components/ProjectCard";
@@ -329,13 +328,7 @@ function App() {
             <span className="version">v1.0.0 · {__GIT_COMMIT__}</span>
           </div>
           <div className="footer-desc">多项目一键启动管理工具，让开发更高效。</div>
-          <a
-            className="footer-link"
-            href="#"
-            onClick={(e) => { e.preventDefault(); openUrl("https://github.com/dreamreflex/project-lighter-tauri"); }}
-          >
-            github.com/dreamreflex/project-lighter-tauri
-          </a>
+          <span className="footer-link">ProjectLauncher</span>
         </div>
       </footer>
 

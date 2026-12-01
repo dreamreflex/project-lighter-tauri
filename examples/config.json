@@ -1,0 +1,21 @@
+{
+  "startupPorts": [],
+  "projects": [
+    {
+      "id": "hello",
+      "name": "示例项目",
+      "workingDir": "",
+      "type": "command",
+      "commands": [
+        { "name": "输出信息", "command": "echo Hello ProjectLauncher" }
+      ]
+    },
+    {
+      "id": "prepare",
+      "name": "准备环境",
+      "workingDir": "",
+      "type": "script",
+      "script": "echo preparing\necho done"
+    }
+  ]
+}

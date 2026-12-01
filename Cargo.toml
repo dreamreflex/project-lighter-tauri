@@ -1,0 +1,30 @@
+[package]
+name = "project-launcher"
+version = "3.0.0"
+edition = "2024"
+rust-version = "1.94"
+description = "ProjectLauncher: a lightweight native project launcher powered by Rust and CPUI"
+
+[dependencies]
+anyhow = "1"
+cpui = { version = "=0.1.2", features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+fs2 = "0.4"
+libc = "0.2"
+netstat2 = "0.11"
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+
+[target.'cfg(windows)'.dependencies]
+base64 = "0.22"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
+[dev-dependencies]
+png = "0.18"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"

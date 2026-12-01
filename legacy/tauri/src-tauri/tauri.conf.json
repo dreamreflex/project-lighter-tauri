@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicest-to-have/tauri/v2/tooling/cli/schema.json",
-  "productName": "DreamReflexLighter",
+  "productName": "ProjectLauncher",
   "version": "1.0.3",
-  "identifier": "com.dreamreflex.lighter",
+  "identifier": "com.projectlauncher.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",

@@ -804,7 +804,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dream-reflex-lighter"
+name = "project-launcher"
 version = "1.0.0"
 dependencies = [
  "serde",

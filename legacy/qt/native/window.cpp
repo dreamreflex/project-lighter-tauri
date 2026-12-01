@@ -18,14 +18,14 @@ QPushButton *button(const QString &text, const char *name = nullptr) {
 }
 }
 Window::Window(QString configPath, QWidget *parent) : QMainWindow(parent), store_(std::move(configPath)), runner_(this), batch_(runner_, this) {
-    setWindowTitle(QStringLiteral("Lighter · 项目启动器")); resize(1240, 820); setMinimumSize(920, 660);
+    setWindowTitle(QStringLiteral("ProjectLauncher · 项目启动器")); resize(1240, 820); setMinimumSize(920, 660);
     QSettings settings(store_.path() + ".ui.ini", QSettings::IniFormat);
     dark_ = settings.value("dark", false).toBool(); applyTheme(*qApp, dark_);
     restoreGeometry(settings.value("geometry").toByteArray());
     auto *root = new QWidget; auto *layout = new QHBoxLayout(root); layout->setContentsMargins(0, 0, 0, 0); layout->setSpacing(0); setCentralWidget(root);
     auto *sidebar = new QFrame; sidebar->setObjectName("sidebar"); sidebar->setFixedWidth(156);
     auto *side = new QVBoxLayout(sidebar); side->setContentsMargins(12, 16, 12, 12); side->setSpacing(6);
-    side->addWidget(label("Lighter", "brand")); side->addSpacing(10);
+    side->addWidget(label("ProjectLauncher", "brand")); side->addSpacing(10);
     auto *group = new QButtonGroup(this); group->setExclusive(true);
     pages_ = new QStackedWidget;
     const QStringList names = {QStringLiteral("项目"), QStringLiteral("端口"), QStringLiteral("配置")};
@@ -41,8 +41,8 @@ Window::Window(QString configPath, QWidget *parent) : QMainWindow(parent), store
         dark_ = !dark_; applyTheme(*qApp, dark_);
         QSettings settings(store_.path() + ".ui.ini", QSettings::IniFormat); settings.setValue("dark", dark_);
     });
-    auto *version = label(QStringLiteral("v%1").arg(LIGHTER_VERSION), "muted");
-    version->setToolTip(QStringLiteral("Qt 6 · %1").arg(LIGHTER_GIT_COMMIT)); side->addWidget(version);
+    auto *version = label(QStringLiteral("v%1").arg(PROJECT_LAUNCHER_VERSION), "muted");
+    version->setToolTip(QStringLiteral("Qt 6 · %1").arg(PROJECT_LAUNCHER_GIT_COMMIT)); side->addWidget(version);
     layout->addWidget(sidebar); layout->addWidget(pages_, 1);
     pages_->addWidget(projectPage()); pages_->addWidget(portPage()); pages_->addWidget(settingsPage());
     total_ = label({}, "muted"); active_ = label({}, "muted"); idle_ = label({}, "muted");
@@ -142,8 +142,7 @@ QWidget *Window::settingsPage() {
     auto *row = new QHBoxLayout; auto *import = button(QStringLiteral("导入配置"), "primary"), *exportButton = button(QStringLiteral("导出配置")), *json = button(QStringLiteral("编辑 JSON"));
     row->addWidget(import); row->addWidget(exportButton); row->addWidget(json); row->addStretch(); box->addLayout(row); layout->addWidget(panel);
     connect(import, &QPushButton::clicked, this, &Window::importConfig); connect(exportButton, &QPushButton::clicked, this, &Window::exportConfig); connect(json, &QPushButton::clicked, this, &Window::editJson);
-    auto *github = button("GitHub"); layout->addWidget(github, 0, Qt::AlignLeft);
-    connect(github, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(QUrl("https://github.com/dreamreflex/project-lighter-tauri")); });
+    layout->addWidget(label("ProjectLauncher", "muted"));
     layout->addStretch(); return page;
 }
 QString Window::selectedId() const { return projects_->currentItem() ? projects_->currentItem()->data(Qt::UserRole).toString() : QString(); }
